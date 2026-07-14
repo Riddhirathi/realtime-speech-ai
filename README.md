@@ -77,7 +77,7 @@ Two architectural decisions are primarily responsible for the low latency:
 - **Conversation memory** — The last 10 turns are included in every LLM prompt
 - **End-to-End Streaming Pipeline** — Microphone → Energy Gate → Streaming STT → Streaming LLM (SSE) → Sentence Buffer → Streaming TTS → Gapless Browser Playback
 - **Tone awareness** — A speech emotion classifier tags each utterance (happy / angry / sad / …) and passes the tag to the LLM as a soft nudge toward empathetic replies
-- **Designed for one GPU** — Qwen2.5-3B, STT, and TTS coexist on a 12 GB card with VRAM headroom left over
+- **Designed for one GPU** — Qwen2.5-0.5B-Instruct, STT, and TTS coexist on a 12 GB card with VRAM headroom left over
 
 ---
 
@@ -105,7 +105,7 @@ FastAPI + WebSocket server. The orchestrator opens `ws://<gpu>:7003/ws/stt` per 
 
 OpenAI-compatible HTTP inference server with continuous batching. The orchestrator calls `/v1/chat/completions` with `stream: true` and feeds the resulting token stream through the sentence buffer.
 
-Default model: `Qwen/Qwen2.5-3B-Instruct` (~6 GB bf16; fits alongside STT and TTS on a 12 GB card at `--gpu-memory-utilization=0.65`). Use `Qwen/Qwen2.5-3B-Instruct-AWQ` (int4) if it runs out of memory.
+Default model: `Qwen/Qwen2.5-0.5B-Instruct` (~6 GB bf16; fits alongside STT and TTS on a 12 GB card at `--gpu-memory-utilization=0.65`). Use `Qwen/Qwen2.5-0.5B-Instruct` (int4) if it runs out of memory.
 
 ### TTS Service
 
@@ -115,14 +115,23 @@ Default: Kokoro-82M at 24 kHz output.
 
 ---
 
-## Future Improvements
+## Scope & Production Gap
 
-There are several directions that can further enhance the system's capabilities and make it more production-ready:
+This is a portfolio project, not a product, and the line was drawn deliberately.
+The target was a specific, falsifiable one: *a real-time voice agent that feels
+natural to talk to, running entirely on a single 12 GB consumer GPU.* Everything
+required to hit that bar is built — fully streaming STT → LLM → TTS with
+sub-second perceived latency, semantic turn-taking, barge-in, and conversation
+memory.
 
-- **Horizontal scaling** — GPU worker pools with load balancing, message queues (Kafka), and autoscaling for higher throughput.
-- **Persistent memory & multi-user support** — PostgreSQL/Redis, user authentication, and long-term conversation history.
-- **Telephony integration** — SIP/PSTN support for voice calls.
-- **Production infrastructure** — observability, metrics, tracing, security, rate limiting, graceful degradation, and large-scale load testing.
-- **Improved emotion understanding** — stronger speech emotion recognition models and emotion-conditioned TTS.
-- **Streaming-native ASR** — replace Whisper with a true streaming speech recognition model for lower endpointing latency.
-- **Function calling & RAG** — integrate external tools, APIs, and Retrieval-Augmented Generation for grounded responses and task execution.
+What was **intentionally not built**, because each is a project in itself:
+
+- **Horizontal scale-out** — queue-backed, load-balanced GPU worker pools with
+  autoscaling. The services are stateless per request, so the design admits this,
+  but the infrastructure isn't here.
+- **Persistence & multi-tenancy** — Postgres/Redis, auth, per-user history.
+- **Telephony** — SIP/PSTN, so the agent could answer an actual phone call.
+- **Production hardening** — observability, tracing, rate limiting, graceful
+  degradation, load testing beyond the included harness.
+- **Robust affect detection** — the current SER is trained on acted emotion, so
+  tone is a noisy signal useful as an LLM nudge, not a production-grade classifier.
