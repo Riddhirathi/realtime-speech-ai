@@ -60,7 +60,7 @@ For conversational voice systems, overall response time is less important than T
 | ------------------ | -------------------------- |
 | Endpoint Detection | Energy gate (no VAD model) |
 | STT                | faster-whisper (streaming) |
-| Single User TTFA   | **~165 ms**          |
+| Single User TTFA   | **~1.7 s**           |
 | 10-user throughput | **1.53 rps**         |
 
 Two architectural decisions are primarily responsible for the low latency:
