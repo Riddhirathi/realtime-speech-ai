@@ -1,4 +1,4 @@
-# Voice AI
+# Realtime Speech AI
 
 A real-time speech-to-speech conversational AI backend designed to deliver low-latency interactions on a single consumer GPU. Instead of waiting for each stage of the pipeline to finish, speech recognition, language generation, and speech synthesis operate simultaneously, allowing users to hear the assistant begin responding while the remainder of the response is still being generated.
 
@@ -15,6 +15,14 @@ Audio captured in the browser is streamed to the backend over a WebSocket connec
 ![Whisper](https://img.shields.io/badge/Faster--Whisper-STT-blue?style=for-the-badge)
 ![Kokoro](https://img.shields.io/badge/Kokoro-TTS-purple?style=for-the-badge)
 ![ONNX](https://img.shields.io/badge/ONNX-005CED?style=for-the-badge&logo=onnx&logoColor=white)
+
+---
+
+## Demo
+
+A 43-second walkthrough of a live conversation — turn-taking, barge-in, and streaming TTS in action.
+
+▶️ [Watch the demo](docs/demo.mp4)
 
 ---
 
