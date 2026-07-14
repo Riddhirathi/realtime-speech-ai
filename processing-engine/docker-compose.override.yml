@@ -1,0 +1,33 @@
+# Local Windows / 8GB laptop GPU overrides (auto-merged by docker compose).
+# RTX 4060 Laptop 8GB: use the small Instruct model and leave headroom for STT+TTS.
+
+services:
+  vllm:
+    # :latest needs CUDA 13; host driver is 12.8 — pin a CUDA 12.x image.
+    image: vllm/vllm-openai:v0.8.5
+    # Docker Desktop: ipc=host can be flaky; shareable is enough for vLLM.
+    ipc: shareable
+    # Named volume works on Windows; ${HOME}/.cache does not resolve reliably.
+    volumes:
+      - vllm-hf-cache:/root/.cache/huggingface
+    command:
+      - Qwen/Qwen2.5-0.5B-Instruct
+      - --host=0.0.0.0
+      - --port=8000
+      - --gpu-memory-utilization=0.40
+      - --max-model-len=2048
+      - --max-num-seqs=8
+
+  stt:
+    environment:
+      - STT_NUM_WORKERS=2
+      # Safer default if cuDNN mismatches inside the container on Windows/WSL.
+      # Comment out once GPU STT is confirmed healthy.
+      - STT_DEVICE=${STT_DEVICE:-cuda}
+
+  tts:
+    environment:
+      - TTS_PROVIDER=${TTS_PROVIDER:-kokoro}
+
+volumes:
+  vllm-hf-cache:

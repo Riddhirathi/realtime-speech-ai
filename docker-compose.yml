@@ -1,0 +1,137 @@
+# Full-stack VoiceAI — single command to run everything on a Windows laptop with NVIDIA GPU.
+#
+#   docker compose up --build -d      # build + start all services
+#   docker compose logs -f            # follow all logs
+#   docker compose logs -f stt        # follow one service
+#   docker compose ps                 # health / status
+#   docker compose down               # stop everything
+#
+# First start is slow (downloads Qwen, Whisper, Kokoro models into named volumes).
+# Subsequent starts are fast. Open http://localhost:3000 once all services are healthy.
+
+x-gpu: &gpu
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu]
+
+# Public DNS — Compose's internal resolver sometimes can't reach huggingface.co.
+x-dns: &dns
+  - 8.8.8.8
+  - 1.1.1.1
+
+services:
+
+  # ── LLM ────────────────────────────────────────────────────────────────────
+  vllm:
+    # v0.8.5 targets CUDA 12.x — use this instead of :latest which needs CUDA 13.
+    image: vllm/vllm-openai:v0.8.5
+    <<: *gpu
+    dns: *dns
+    # ipc: shareable works on Docker Desktop; "host" can be flaky on Windows/WSL.
+    ipc: shareable
+    ports:
+      - "8000:8000"
+    volumes:
+      - vllm-hf-cache:/root/.cache/huggingface
+    command:
+      - --model=Qwen/Qwen2.5-0.5B-Instruct
+      - --host=0.0.0.0
+      - --port=8000
+      - --gpu-memory-utilization=0.40
+      - --max-model-len=2048
+      - --max-num-seqs=8
+    restart: unless-stopped
+
+  # ── STT ────────────────────────────────────────────────────────────────────
+  stt:
+    build: ./processing-engine
+    image: voiceai-processing:latest
+    <<: *gpu
+    dns: *dns
+    ports:
+      - "7003:7003"
+    environment:
+      - HF_HOME=/models/huggingface
+      - STT_NUM_WORKERS=2
+      - TURN_DETECTION=on
+      - EMOTION_DETECTION=${EMOTION_DETECTION:-on}
+      - EMOTION_MODEL=${EMOTION_MODEL:-superb/wav2vec2-base-superb-er}
+      - EMOTION_NEUTRAL_OVERRIDE=${EMOTION_NEUTRAL_OVERRIDE:-0.3}
+      # Set STT_DEVICE=cpu in a .env file if GPU ctranslate2/cuDNN causes issues.
+      - STT_DEVICE=${STT_DEVICE:-cuda}
+    volumes:
+      - hf-cache:/models/huggingface
+    command: python stt_service.py
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:7003/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+
+  # ── TTS ────────────────────────────────────────────────────────────────────
+  tts:
+    build: ./processing-engine
+    image: voiceai-processing:latest
+    <<: *gpu
+    dns: *dns
+    ports:
+      - "7002:7002"
+    environment:
+      - HF_HOME=/models/huggingface
+      - TTS_PROVIDER=${TTS_PROVIDER:-kokoro}
+      - RUMIK_API_KEY=${RUMIK_API_KEY:-}
+      - RUMIK_MODEL=${RUMIK_MODEL:-mulberry}
+      - RUMIK_SPEAKER=${RUMIK_SPEAKER:-speaker_1}
+      - RUMIK_DESCRIPTION=${RUMIK_DESCRIPTION:-}
+      - RUMIK_EMOTION_TAGS=${RUMIK_EMOTION_TAGS:-on}
+      - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY:-}
+      - ELEVENLABS_VOICE_ID=${ELEVENLABS_VOICE_ID:-21m00Tcm4TlvDq8ikWAM}
+      - ELEVENLABS_MODEL=${ELEVENLABS_MODEL:-eleven_flash_v2_5}
+    volumes:
+      - hf-cache:/models/huggingface
+    command: python tts-service.py
+    restart: unless-stopped
+    depends_on:
+      - stt
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:7002/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+
+  # ── Orchestrator ───────────────────────────────────────────────────────────
+  orchestrator:
+    build: ./orchestrator-service
+    ports:
+      - "3000:3000"
+    volumes:
+      # Mount the browser client so the orchestrator can serve it at http://localhost:3000
+      - ./client:/client:ro
+    environment:
+      - PORT=3000
+      - CLIENT_DIR=/client
+      - RMS_SPEECH_THRESHOLD=600
+      # Service names resolve via Docker's internal DNS — no REMOTE_IP needed.
+      - STT_WS_URL=ws://stt:7003
+      - TTS_STREAM_URL=http://tts:7002
+      - VLLM_BASE_URL=http://vllm:8000
+      - VLLM_MODEL_ID=Qwen/Qwen2.5-0.5B-Instruct
+      - LLM_MAX_NEW_TOKENS=256
+      - LLM_TEMPERATURE=0.6
+      - LLM_SYSTEM_PROMPT=You are a helpful, conversational voice assistant. Keep answers brief, natural, and spoken-word friendly. Do not use markdown, emojis, or lists.
+    depends_on:
+      - stt
+      - tts
+      - vllm
+    restart: unless-stopped
+
+volumes:
+  hf-cache:       # Whisper + Kokoro + Smart-Turn models (shared by stt and tts)
+  vllm-hf-cache:  # Qwen model (vLLM's own cache)
