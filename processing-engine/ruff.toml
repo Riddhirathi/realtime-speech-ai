@@ -1,0 +1,18 @@
+line-length = 110
+target-version = "py311"
+extend-exclude = ["venv", ".venv"]
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "I",   # isort (import order)
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+]
+ignore = [
+    "E501",  # line length is a soft target, not a hard error here
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["E501"]

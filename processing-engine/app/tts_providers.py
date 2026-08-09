@@ -11,7 +11,7 @@ Selected at startup via env (see tts-service.py):
 
 import json
 import struct
-from typing import AsyncIterator
+from collections.abc import AsyncIterator
 
 from fastapi.concurrency import run_in_threadpool
 

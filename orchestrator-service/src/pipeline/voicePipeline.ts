@@ -26,6 +26,17 @@ function mapEmotionToTone(emotion?: string): string | undefined {
     }
 }
 
+// Push a turn onto history and immediately trim to the window we actually
+// use, so a long-running session doesn't accumulate the full transcript in
+// memory for the life of the connection.
+function pushHistory(session: ClientSession, message: ChatMessage): void {
+    session.history.push(message);
+    const maxEntries = MAX_HISTORY_TURNS * 2;
+    if (session.history.length > maxEntries) {
+        session.history.splice(0, session.history.length - maxEntries);
+    }
+}
+
 export function cancelCurrentTurn(session: ClientSession): void {
     if (session.turnAbort) {
         session.turnAbort.abort();
@@ -65,11 +76,11 @@ export async function streamTurnToClient(
     let audioStartSent = false;
     let fullResponse = "";
 
-    session.history.push({ role: "user", content: userText });
+    pushHistory(session, { role: "user", content: userText });
 
     const messages: ChatMessage[] = [
         { role: "system", content: LLM_SYSTEM_PROMPT },
-        ...session.history.slice(-MAX_HISTORY_TURNS * 2),
+        ...session.history,
     ];
 
     // Annotate ONLY this turn's copy with the detected tone — a fresh object so
@@ -125,7 +136,7 @@ export async function streamTurnToClient(
     }
 
     if (fullResponse) {
-        session.history.push({ role: "assistant", content: fullResponse });
+        pushHistory(session, { role: "assistant", content: fullResponse });
     }
 
     if (audioStartSent && !abort.signal.aborted && session.socket.readyState === session.socket.OPEN) {

@@ -2,8 +2,9 @@
 
 import asyncio
 import io
-from typing import Any, Generator
 import struct
+from collections.abc import Generator
+from typing import Any
 
 import numpy as np
 import soundfile as sf
@@ -29,7 +30,7 @@ class TtsRuntime:
             self.pipeline = KPipeline(lang_code=TTS_LANG_CODE, device=device)
         except TypeError:
             # Older kokoro versions don't accept device — fall back to default.
-            print(f"KPipeline does not accept device= — loading with defaults.", flush=True)
+            print("KPipeline does not accept device= — loading with defaults.", flush=True)
             self.pipeline = KPipeline(lang_code=TTS_LANG_CODE)
         print(f"TTS loaded on {device}.", flush=True)
 

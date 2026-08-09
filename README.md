@@ -143,3 +143,23 @@ What was **intentionally not built**, because each is a project in itself:
   degradation, load testing beyond the included harness.
 - **Robust affect detection** — the current SER is trained on acted emotion, so
   tone is a noisy signal useful as an LLM nudge, not a production-grade classifier.
+
+---
+
+## Future Ideas
+
+Directions worth exploring if this moved past portfolio scope — deliberately not
+built here, but scoped enough to be picked up:
+
+- **Production-grade affect detection** — replace the acted-emotion SER model with
+  one trained on natural conversational speech, or fuse audio tone with text
+  sentiment for a steadier signal.
+- **Emotion-aware streaming TTS** — carry the detected tone into the TTS request
+  itself (voice style/stability, not just the LLM prompt) so the assistant's
+  *voice*, not just its words, reflects the user's mood.
+- **Horizontal scale-out** — put STT/LLM/TTS behind a queue-backed worker pool
+  with autoscaling, so the system isn't bound to a single GPU box.
+- **Durable session state** — Postgres for per-user conversation history, Redis
+  for hot session state, so a session survives an orchestrator restart.
+- **Telephony bridge** — SIP/PSTN ingress so the agent can answer a real phone
+  call instead of a browser tab.

@@ -15,9 +15,9 @@ import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 
+from app.models.emotion_detector import EmotionDetector
 from app.models.stt import SttRuntime
 from app.models.turn_detector import TurnDetector
-from app.models.emotion_detector import EmotionDetector
 
 STT_PORT = int(os.getenv("STT_PORT", "7003"))
 SAMPLE_RATE = 16000

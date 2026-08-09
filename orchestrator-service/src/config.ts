@@ -30,7 +30,7 @@ export const TTS_STREAM_URL = process.env.TTS_STREAM_URL ?? `http://${REMOTE_IP}
 export const STT_WS_URL = process.env.STT_WS_URL ?? `ws://${REMOTE_IP}:7003`;
 
 export const VLLM_MODEL_ID =
-    process.env.VLLM_MODEL_ID ?? "Qwen/Qwen2.5-3B-Instruct";
+    process.env.VLLM_MODEL_ID ?? "Qwen/Qwen2.5-0.5B-Instruct";
 
 export const LLM_MAX_NEW_TOKENS = Number(process.env.LLM_MAX_NEW_TOKENS ?? 256);
 export const LLM_TEMPERATURE = Number(process.env.LLM_TEMPERATURE ?? 0.6);

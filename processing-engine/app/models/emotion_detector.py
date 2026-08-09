@@ -38,6 +38,41 @@ LABEL_MAP = {
 }
 
 
+def _trim_trailing_silence(audio: np.ndarray) -> np.ndarray:
+    """Cut trailing near-silence (the endpointing tail) so it doesn't dilute
+    the emotion toward "neutral"."""
+    absa = np.abs(audio)
+    if not absa.size:
+        return audio
+    thresh = max(0.01, float(absa.max()) * 0.1)
+    voiced = np.where(absa > thresh)[0]
+    if not voiced.size:
+        return audio
+    end = min(len(audio), int(voiced[-1]) + SAMPLE_RATE // 10)
+    return audio[:end]
+
+
+def _normalize_label(raw_label: str) -> str:
+    return LABEL_MAP.get(raw_label.lower(), raw_label.lower())
+
+
+def _select_label(
+    probs: np.ndarray, id2label: dict, neutral_override_conf: float
+) -> tuple[str, float]:
+    """Pick the top emotion, preferring a confident non-neutral runner-up over
+    a neutral-heavy default (SER models skew heavily toward "neutral")."""
+    order = np.argsort(probs)[::-1]
+    labels = [_normalize_label(str(id2label[int(i)])) for i in order]
+
+    best_rank = 0
+    if labels[0] == "neutral" and len(order) > 1:
+        if float(probs[order[1]]) >= neutral_override_conf:
+            best_rank = 1
+
+    best = int(order[best_rank])
+    return labels[best_rank], float(probs[best])
+
+
 class EmotionDetector:
     def __init__(self) -> None:
         self.model = None
@@ -71,16 +106,7 @@ class EmotionDetector:
         try:
             torch = self._torch
             audio = np.asarray(audio_np, dtype=np.float32)[-MAX_SAMPLES:]
-
-            # Trim trailing near-silence (the endpointing tail) so it doesn't
-            # dilute the emotion toward "neutral".
-            absa = np.abs(audio)
-            if absa.size:
-                thresh = max(0.01, float(absa.max()) * 0.1)
-                voiced = np.where(absa > thresh)[0]
-                if voiced.size:
-                    end = min(len(audio), int(voiced[-1]) + SAMPLE_RATE // 10)
-                    audio = audio[:end]
+            audio = _trim_trailing_silence(audio)
 
             if len(audio) < MIN_SAMPLES:
                 return None
@@ -92,21 +118,13 @@ class EmotionDetector:
                 logits = self.model(**inputs).logits
                 probs = torch.softmax(logits, dim=-1)[0].cpu().numpy()
 
-            def lbl(i: int) -> str:
-                raw = str(self.model.config.id2label[int(i)]).lower()
-                return LABEL_MAP.get(raw, raw)
-
+            id2label = self.model.config.id2label
             order = np.argsort(probs)[::-1]
             # Log the full distribution so we can see close calls vs. real neutral.
-            print(f"[emotion] {[(lbl(i), round(float(probs[i]), 2)) for i in order[:3]]}", flush=True)
+            preview = [(_normalize_label(str(id2label[int(i)])), round(float(probs[i]), 2)) for i in order[:3]]
+            print(f"[emotion] {preview}", flush=True)
 
-            best = int(order[0])
-            # Prefer a confident non-neutral emotion over a neutral-heavy default.
-            if lbl(best) == "neutral" and len(order) > 1:
-                second = int(order[1])
-                if float(probs[second]) >= NEUTRAL_OVERRIDE_CONF:
-                    best = second
-            return lbl(best), float(probs[best])
+            return _select_label(probs, id2label, NEUTRAL_OVERRIDE_CONF)
         except Exception as exc:  # noqa: BLE001
             print(f"Emotion detection error ({exc}); omitting tone.", flush=True)
             return None

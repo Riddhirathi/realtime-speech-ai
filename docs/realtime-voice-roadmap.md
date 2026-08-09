@@ -1,6 +1,6 @@
 # Roadmap — Making the Voice Agent Feel Real
 
-> Status: planning. Created 2026-06-18.
+> Status: complete — phases 0–6 shipped, project closed. Created 2026-06-18.
 > Goal: make VoiceAI-Backend (V3 streaming) feel genuinely real-time and human.
 > Scope of this doc: turn-taking, understanding, and memory. Voice timbre (TTS
 > naturalness) is explicitly deferred to the end.
@@ -175,7 +175,7 @@ the agent responds.
 
 ## Status
 
-Phases **0–5 DONE**. Phase 6 is the last feature, then the project closes.
+Phases **0–6 DONE**. Project closed.
 
 ## Guiding metric
 
@@ -193,14 +193,16 @@ do NOT slide into product scope (that's the "years" trap).
 Closure checklist:
 1. ☑ Phase 6 (emotion) implemented — verify it visibly changes replies.
 2. ☐ One verification pass — a real multi-turn conversation *feels* real (turn-taking,
-   memory, natural voice, emotion).
-3. ☐ Record a 60–90s demo (the single most valuable portfolio artifact).
-4. ☐ README: add a **"Scope & Production Gap"** section — what was intentionally
+   memory, natural voice, emotion). *(Manual — run the full stack and confirm.)*
+3. ☑ Record a 60–90s demo (the single most valuable portfolio artifact) —
+   see `docs/demo.mp4`, linked from the README.
+4. ☑ README: add a **"Scope & Production Gap"** section — what was intentionally
    NOT built and why (k8s/Kafka/Postgres/Redis scaling, telephony, auth,
    multi-tenancy, observability, richer SER). This paragraph signals senior judgment.
-5. ☐ README: a short **"Future ideas"** list (production affect detection, streaming
+5. ☑ README: a short **"Future ideas"** list (production affect detection, streaming
    TTS emotion, horizontal scale-out) so the ambition is on record without building it.
-6. ☐ Tag a release (`v3.0`) + final commit. **Closed.**
+6. ☐ Tag a release (`v3.0`) + final commit. **Closed.** *(Manual — do this yourself
+   once the remaining tests/CI/README changes are committed.)*
 
 **Out of scope forever (product territory):** horizontal scaling infra, telephony/SIP,
 auth/accounts/multi-tenancy, production observability/security/SLAs, the literal

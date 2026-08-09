@@ -9,7 +9,6 @@
  *   3. Safety overflow at 400 chars — flush at the last comma+space or space.
  */
 
-const SENTENCE_END = /[.?!]\s/g;
 const MAX_BUFFER_CHARS = 400;
 
 export async function* sentenceBuffer(

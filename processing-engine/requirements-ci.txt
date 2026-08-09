@@ -1,0 +1,11 @@
+# Minimal install for CI: just enough to import and unit-test the pure logic
+# in app/models/{emotion_detector,turn_detector}.py and app/tts_providers.py.
+#
+# Deliberately excludes the GPU/ML stack (torch, kokoro, faster-whisper,
+# transformers, onnxruntime) from requirements.txt — those load lazily inside
+# each runtime's load() method and are only exercised against a real GPU box
+# (see benchmarks/bench.py), not in CI.
+numpy>=1.26,<2.0
+fastapi==0.115.6
+pytest>=8.0
+ruff>=0.6

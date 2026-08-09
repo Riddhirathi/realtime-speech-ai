@@ -33,6 +33,16 @@ TURN_MODEL = os.getenv("TURN_MODEL", "pipecat-ai/smart-turn-v3")
 TURN_ONNX_FILE = os.getenv("TURN_ONNX_FILE", "smart-turn-v3.2-cpu.onnx")
 
 
+def _normalize_probability(value: float) -> float:
+    """Squash a raw logit into [0, 1] via sigmoid; pass a probability through
+    unchanged. v3 outputs a probability already; if a build emits a raw logit
+    (outside [0, 1]) instead, squash it so the completion threshold still
+    makes sense."""
+    if value < 0.0 or value > 1.0:
+        return 1.0 / (1.0 + math.exp(-value))
+    return value
+
+
 class TurnDetector:
     def __init__(self) -> None:
         self.session = None
@@ -90,12 +100,7 @@ class TurnDetector:
 
             outputs = self.session.run(None, {self.input_name: input_features})
             value = float(np.ravel(outputs[0])[0])
-
-            # v3 outputs a probability already; if a build emits a raw logit
-            # (outside [0,1]), squash it so the threshold still makes sense.
-            if value < 0.0 or value > 1.0:
-                value = 1.0 / (1.0 + math.exp(-value))
-            return value
+            return _normalize_probability(value)
         except Exception as exc:  # noqa: BLE001
             print(f"Turn detection error ({exc}); treating as complete.", flush=True)
             return None
